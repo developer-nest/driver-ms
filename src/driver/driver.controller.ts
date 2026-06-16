@@ -1,39 +1,53 @@
 /* eslint-disable prettier/prettier */
 import { Controller } from '@nestjs/common';
-import { MessagePattern, Payload } from '@nestjs/microservices';
+import { GrpcMethod } from '@nestjs/microservices';
 import { DriverService } from './driver.service';
-import { CreateDriverDto } from './dto/create-driver.dto';
-import { UpdateDriverDto } from './dto/update-driver.dto';
 import { Driver } from 'src/generated/prisma/client';
-import { PaginationDTO } from 'src/common';
+import {
+  CreateDriver,
+  DriverById,
+  Pagination,
+  UpdateDriver,
+} from './interfaces/driver.interface';
 
 @Controller('')
 export class DriverController {
   constructor(private readonly driverService: DriverService) {}
 
-  @MessagePattern('createDriver')
-  async create(@Payload() createDriverDto: CreateDriverDto): Promise<Driver> {
-    return this.driverService.create(createDriverDto);
+  //@MessagePattern('createDriver')
+  @GrpcMethod('DriverService')
+  async create(data: CreateDriver): Promise<Driver> {
+    return this.driverService.create(data);
   }
 
-  @MessagePattern('findAllDriver')
-  async findAll(@Payload() paginationDTO: PaginationDTO): Promise<Driver[]> {
-    return this.driverService.findAll(paginationDTO);
+  //@MessagePattern('findAllDriver')
+  @GrpcMethod('DriverService')
+  async findAll(pagination: Pagination): Promise<{
+    items: Driver[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }> {
+    return this.driverService.findAll(pagination);
   }
 
-  @MessagePattern('findOneDriver')
-  async findOne(@Payload('id') id: string): Promise<Driver | null> {
-    return this.driverService.findOne({ id });
+  //@MessagePattern('findOneDriver')
+  @GrpcMethod('DriverService')
+  async findOne(data: DriverById): Promise<Driver | null> {
+    return this.driverService.findOne({ id: data.id });
   }
 
-  @MessagePattern('updateDriver')
-  async update(@Payload() updateDriverDto: UpdateDriverDto): Promise<Driver> {
-    const { id, ...data } = updateDriverDto;
+  //@MessagePattern('updateDriver')
+  @GrpcMethod('DriverService')
+  async update(updateDriver: UpdateDriver): Promise<Driver> {
+    const { id, ...data } = updateDriver;
     return this.driverService.update({ id }, data);
   }
 
-  @MessagePattern('removeDriver')
-  async remove(@Payload('id') id: string): Promise<Driver> {
-    return this.driverService.remove({ id });
+  //@MessagePattern('removeDriver')
+  @GrpcMethod('DriverService')
+  async remove(id: DriverById): Promise<Driver> {
+    return this.driverService.remove(id);
   }
 }

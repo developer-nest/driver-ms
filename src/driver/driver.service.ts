@@ -1,9 +1,10 @@
 /* eslint-disable prettier/prettier */
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma.service';
 import { Driver, Prisma } from 'src/generated/prisma/client';
-import { PaginationDTO } from 'src/common';
 import { RpcException } from '@nestjs/microservices';
+import { status } from '@grpc/grpc-js';
+import { Pagination } from './interfaces/driver.interface';
 
 @Injectable()
 export class DriverService {
@@ -11,7 +12,7 @@ export class DriverService {
 
   async create(data: Prisma.DriverCreateInput): Promise<Driver> {
     try {
-      return this.prisma.driver.create({
+      return await this.prisma.driver.create({
         data,
       });
     } catch (error) {
@@ -19,7 +20,7 @@ export class DriverService {
         if (error.code === 'P2002') {
           throw new RpcException({
             message: `Driver with id ${data.idCard} is a unique constraint violation, a new user cannot be created with this id`,
-            statusCode: HttpStatus.CONFLICT,
+            code: status.ALREADY_EXISTS,
           });
         }
       }
@@ -27,14 +28,40 @@ export class DriverService {
     }
   }
   //mejorar este endpoint
-  async findAll(paginationDTO: PaginationDTO): Promise<Driver[]> {
-    const { limit = 10, page = 1 } = paginationDTO;
+  async findAll(pagination: Pagination): Promise<{
+    items: Driver[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }> {
+    try {
+      const { limit = 10, page = 1 } = pagination;
 
-    return this.prisma.driver.findMany({
-      skip: (page - 1) * limit,
-      take: limit,
-      where: { isActive: true },
-    });
+      const [drivers, total] = await Promise.all([
+        this.prisma.driver.findMany({
+          where: { isActive: true },
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+        this.prisma.driver.count({
+          where: { isActive: true },
+        }),
+      ]);
+
+      return {
+        items: drivers,
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      };
+    } catch {
+      throw new RpcException({
+        message: 'Error al obtener los conductores',
+        code: status.INTERNAL,
+      });
+    }
   }
 
   async findOne(where: Prisma.DriverWhereUniqueInput): Promise<Driver> {
@@ -46,16 +73,17 @@ export class DriverService {
       if (!driver) {
         throw new RpcException({
           message: `Driver with id ${where.id} not found`,
-          statusCode: HttpStatus.NOT_FOUND,
+          code: status.NOT_FOUND,
         });
       }
       return driver;
     } catch (error) {
+      //console.log('ERROR FINDONE:', error);
       if (error instanceof RpcException) throw error;
 
       throw new RpcException({
         message: 'Error al procesar la solicitud en la base de datos',
-        statusCode: HttpStatus.BAD_REQUEST,
+        code: status.INTERNAL,
       });
     }
   }
@@ -88,7 +116,7 @@ export class DriverService {
       ) {
         throw new RpcException({
           message: `Driver with id ${where.id} not found`,
-          statusCode: HttpStatus.NOT_FOUND,
+          code: status.NOT_FOUND,
         });
       }
       throw new RpcException('Error interno al actualizar');

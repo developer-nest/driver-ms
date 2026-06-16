@@ -23,7 +23,7 @@ enum StatusDriver {
 }
 
 model Driver {
-  id       String       @id @default(uuid()) @db.Uuid
+  id       String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   fullName String       @db.Text
   address  String       @db.Text
   idCard   String       @unique @db.Text

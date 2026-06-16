@@ -1,27 +1,29 @@
 /* eslint-disable prettier/prettier */
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { envs } from './config/envs';
+//import { envs } from './config/envs';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
-import { ValidationPipe } from '@nestjs/common';
+
+import { join } from 'path';
+import { envs } from './config/envs';
 
 async function bootstrap() {
   const app = await NestFactory.createMicroservice<MicroserviceOptions>(
     AppModule,
     {
-      transport: Transport.TCP,
+      logger: ['error', 'warn', 'log', 'debug', 'verbose'],
+      transport: Transport.GRPC,
       options: {
-        port: envs.port,
+        package: 'driver',
+        protoPath: join(process.cwd(), 'dist/driver/driver.proto'),
+        url: `localhost:${envs.port}`,
+        loader: {
+          enums: String,
+        },
       },
     },
   );
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
+
   await app.listen();
 }
 bootstrap();
